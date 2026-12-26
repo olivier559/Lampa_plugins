@@ -6,7 +6,7 @@
   window.lampa_fix4 = true;
 
   // размер кнопок и подписей плеера: 1 = как было, 0.7 = меньше на 30%
-  var SIZE = 0.5;
+  var SIZE = 0.4;
 
   // эти окна тоже открываются снизу, их не трогаем
   var KEEP = '.player, .selectbox, .modal, .settings, .noty';
