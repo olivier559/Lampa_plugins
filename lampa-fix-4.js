@@ -26,10 +26,25 @@
     '}';
   document.head.appendChild(style);
 
+  // кеш навигационных баров — они не меняются после загрузки приложения
+  var cachedNavBars = null;
+
+  function getNavBars() {
+    if (!cachedNavBars) {
+      cachedNavBars = document.querySelectorAll('.navigation-bar');
+    }
+    return cachedNavBars;
+  }
+
   function visibleVideos() {
     return Array.prototype.filter.call(document.querySelectorAll('video'), function (v) {
       return v.getBoundingClientRect().height > 0;
     });
+  }
+
+  // быстрая проверка: есть ли вообще элемент video в DOM
+  function hasAnyVideo() {
+    return document.querySelector('video') !== null;
   }
 
   function hide(el) {
@@ -45,7 +60,7 @@
   }
 
   function hideBars() {
-    Array.prototype.forEach.call(document.querySelectorAll('.navigation-bar'), hide);
+    Array.prototype.forEach.call(getNavBars(), hide);
 
     var height = window.innerHeight;
     var limit = height * 0.3;
@@ -69,6 +84,8 @@
       else item.el.style.removeProperty('display');
     });
     hidden = [];
+    // сбрасываем кеш: после скрытия/показа панелей DOM мог измениться
+    cachedNavBars = null;
   }
 
   // системный поворот: поддерживается не всеми приложениями
@@ -97,7 +114,20 @@
     Array.prototype.forEach.call(parts, function (el) { el.style.zoom = SIZE; });
   }
 
+  // на главном экране видео нет — интервал делает только одну дешёвую проверку
+  // и пропускает весь тяжёлый layout-reflow
   setInterval(function () {
+    // если в DOM нет ни одного <video> — выходим немедленно, не трогаем layout
+    if (!hasAnyVideo()) {
+      if (rotated) {
+        rotated = false;
+        document.body.classList.remove('lampa-fix-rotate');
+        unlock();
+        showBars();
+      }
+      return;
+    }
+
     var videos = visibleVideos();
     var inPlayer = videos.some(function (v) { return !!v.closest('.player'); });
     var playing = videos.some(function (v) { return !v.paused && !v.muted; });
@@ -112,5 +142,5 @@
     document.body.classList.toggle('lampa-fix-rotate', inPlayer);
     if (inPlayer) lockLandscape();
     else unlock();
-  }, 500);
+  }, 1000);
 })();
