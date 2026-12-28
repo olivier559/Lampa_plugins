@@ -1,1 +1,0 @@
-# Lampa_plugins
