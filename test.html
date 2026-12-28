@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lampa Performance Test</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: #0a0a0a;
+            color: #fff;
+        }
+        
+        .status {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 12px;
+            max-width: 300px;
+            z-index: 9999;
+        }
+        
+        .status h3 {
+            margin: 0 0 10px 0;
+            color: #4CAF50;
+        }
+        
+        .status div {
+            margin: 5px 0;
+        }
+        
+        .log {
+            background: #1a1a1a;
+            padding: 10px;
+            margin: 20px 0;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .log-entry {
+            margin: 2px 0;
+        }
+        
+        .log-entry.info { color: #2196F3; }
+        .log-entry.success { color: #4CAF50; }
+        .log-entry.warning { color: #FF9800; }
+        .log-entry.error { color: #F44336; }
+        
+        button {
+            background: #2196F3;
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
+        }
+        
+        button:hover {
+            background: #1976D2;
+        }
+        
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        
+        .metric {
+            background: #1a1a1a;
+            padding: 15px;
+            border-radius: 4px;
+        }
+        
+        .metric-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #4CAF50;
+        }
+        
+        .metric-label {
+            font-size: 12px;
+            color: #888;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎬 Lampa Performance Test</h1>
+    
+    <div class="metrics">
+        <div class="metric">
+            <div class="metric-value" id="fps">--</div>
+            <div class="metric-label">FPS</div>
+        </div>
+        <div class="metric">
+            <div class="metric-value" id="memory">--</div>
+            <div class="metric-label">Memory (MB)</div>
+        </div>
+        <div class="metric">
+            <div class="metric-value" id="items">--</div>
+            <div class="metric-label">Rendered items</div>
+        </div>
+        <div class="metric">
+            <div class="metric-value" id="time">--</div>
+            <div class="metric-label">Render time (ms)</div>
+        </div>
+    </div>
+    
+    <div>
+        <button onclick="testOriginal()">Test Original (slow)</button>
+        <button onclick="testOptimized()">Test Optimized (fast)</button>
+        <button onclick="clearTest()">Clear</button>
+    </div>
+    
+    <div class="log" id="log"></div>
+    
+    <div id="container"></div>
+    
+    <script>
+        // Простая симуляция загрузки карточек
+        const log = (message, type = 'info') => {
+            const logEl = document.getElementById('log');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logEl.appendChild(entry);
+            logEl.scrollTop = logEl.scrollHeight;
+        };
+        
+        const updateMetric = (id, value) => {
+            document.getElementById(id).textContent = value;
+        };
+        
+        // FPS counter
+        let lastTime = performance.now();
+        let fps = 0;
+        let frameCount = 0;
+        
+        function updateFPS() {
+            frameCount++;
+            const now = performance.now();
+            if (now >= lastTime + 1000) {
+                fps = Math.round((frameCount * 1000) / (now - lastTime));
+                updateMetric('fps', fps);
+                frameCount = 0;
+                lastTime = now;
+            }
+            requestAnimationFrame(updateFPS);
+        }
+        updateFPS();
+        
+        // Memory monitor
+        setInterval(() => {
+            if (performance.memory) {
+                const usedMB = Math.round(performance.memory.usedJSHeapSize / 1048576);
+                updateMetric('memory', usedMB);
+            }
+        }, 1000);
+        
+        // Создание фейковой карточки
+        function createCard(index) {
+            const card = document.createElement('div');
+            card.style.cssText = `
+                display: inline-block;
+                width: 150px;
+                height: 220px;
+                margin: 10px;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                border-radius: 8px;
+                vertical-align: top;
+            `;
+            card.innerHTML = `<div style="padding: 10px; color: #fff;">Card ${index}</div>`;
+            return card;
+        }
+        
+        // Оригинальный метод (синхронный forEach)
+        function testOriginal() {
+            log('Starting ORIGINAL test (synchronous forEach)...', 'warning');
+            clearTest();
+            
+            const container = document.getElementById('container');
+            const itemCount = 100;
+            const items = Array.from({ length: itemCount }, (_, i) => i);
+            
+            const startTime = performance.now();
+            let rendered = 0;
+            
+            // Синхронный forEach — блокирует поток
+            items.forEach(index => {
+                const card = createCard(index);
+                container.appendChild(card);
+                rendered++;
+            });
+            
+            const endTime = performance.now();
+            const duration = Math.round(endTime - startTime);
+            
+            updateMetric('items', rendered);
+            updateMetric('time', duration);
+            
+            log(`ORIGINAL: rendered ${rendered} items in ${duration}ms`, duration > 100 ? 'error' : 'success');
+            log(`Average: ${(duration / rendered).toFixed(2)}ms per item`, 'info');
+        }
+        
+        // Оптимизированный метод (progressive rendering)
+        function testOptimized() {
+            log('Starting OPTIMIZED test (progressive rendering)...', 'success');
+            clearTest();
+            
+            const container = document.getElementById('container');
+            const itemCount = 100;
+            const items = Array.from({ length: itemCount }, (_, i) => i);
+            
+            const BATCH_SIZE = 8;
+            const BATCH_DELAY = 16;
+            const INITIAL_BATCH = 12;
+            
+            const startTime = performance.now();
+            let rendered = 0;
+            let idx = 0;
+            
+            // Первый пакет — синхронно
+            for (let i = 0; i < Math.min(INITIAL_BATCH, items.length); i++) {
+                const card = createCard(items[i]);
+                container.appendChild(card);
+                rendered++;
+            }
+            idx = INITIAL_BATCH;
+            
+            const firstBatchTime = performance.now();
+            log(`First batch (${INITIAL_BATCH} items) rendered in ${Math.round(firstBatchTime - startTime)}ms`, 'success');
+            
+            updateMetric('items', rendered);
+            updateMetric('time', Math.round(firstBatchTime - startTime));
+            
+            // Остальное — асинхронно
+            function renderBatch() {
+                if (idx >= items.length) {
+                    const totalTime = Math.round(performance.now() - startTime);
+                    log(`OPTIMIZED: total ${rendered} items in ${totalTime}ms`, 'success');
+                    log(`UI remained responsive during rendering`, 'info');
+                    updateMetric('time', totalTime);
+                    return;
+                }
+                
+                const end = Math.min(idx + BATCH_SIZE, items.length);
+                for (let i = idx; i < end; i++) {
+                    const card = createCard(items[i]);
+                    container.appendChild(card);
+                    rendered++;
+                }
+                
+                idx = end;
+                updateMetric('items', rendered);
+                
+                if (idx < items.length) {
+                    requestAnimationFrame(() => {
+                        setTimeout(renderBatch, BATCH_DELAY);
+                    });
+                } else {
+                    const totalTime = Math.round(performance.now() - startTime);
+                    log(`OPTIMIZED: total ${rendered} items in ${totalTime}ms`, 'success');
+                    updateMetric('time', totalTime);
+                }
+            }
+            
+            setTimeout(renderBatch, 50);
+        }
+        
+        function clearTest() {
+            document.getElementById('container').innerHTML = '';
+            updateMetric('items', 0);
+            updateMetric('time', 0);
+            log('Container cleared', 'info');
+        }
+        
+        // Определение устройства
+        window.addEventListener('load', () => {
+            log('=== System Info ===', 'info');
+            log(`CPU cores: ${navigator.hardwareConcurrency || 'unknown'}`, 'info');
+            log(`Device memory: ${navigator.deviceMemory || 'unknown'} GB`, 'info');
+            log(`User agent: ${navigator.userAgent}`, 'info');
+            log('===================', 'info');
+            log('Ready to test. Click buttons above.', 'success');
+        });
+    </script>
+</body>
+</html>
